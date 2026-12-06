@@ -7,6 +7,8 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+pub mod accounts;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Passwd {
     pub id: String,

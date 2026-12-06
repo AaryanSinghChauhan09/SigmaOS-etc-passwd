@@ -1,164 +1,130 @@
-//! SigmaOS-etc-passwd — CLI over the persistent passwd store.
-//!
-//! Commands:
-//!   passwd add <id> <name> [kind] [detail]
-//!   passwd list
-//!   event add <id> <subject> [detail] [timestamp]
-//!   event list
-//!   stats
-//!
-//! Store location: `--store PATH`, `$SIGMAOS_ETC_PASSWD_STORE`, else
-//! `$XDG_STATE_HOME/sigmaos/etc-passwd.db`.
+//! sigmaos-etc-passwd — inspect and validate /etc/passwd, /etc/shadow,
+//! and /etc/group (Debian account databases).
 
-use std::path::PathBuf;
-use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
+use etc_passwd::accounts as acct;
+use std::process::exit;
 
-use etc_passwd::{EtcPasswd, Event, Passwd};
+const DEFAULT_PASSWD: &str = "/etc/passwd";
+const DEFAULT_SHADOW: &str = "/etc/shadow";
+const DEFAULT_GROUP: &str = "/etc/group";
 
-fn fail(msg: impl std::fmt::Display) -> ExitCode {
-    eprintln!("sigmaos-etc-passwd: {msg}");
-    ExitCode::FAILURE
+fn opt_value(args: &[String], flag: &str, default: &str) -> String {
+    args.windows(2)
+        .find(|w| w[0] == flag)
+        .map(|w| w[1].clone())
+        .unwrap_or_else(|| default.to_string())
+}
+
+fn read(path: &str) -> Result<String, String> {
+    std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))
+}
+
+fn print_lines(lines: impl Iterator<Item = String>) {
+    use std::io::Write;
+    let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+    for l in lines {
+        let _ = writeln!(out, "{l}");
+    }
 }
 
 fn usage() -> ! {
-    eprintln!(
-        "usage: sigmaos-etc-passwd [--store PATH] <command>\n\
-         \n\
-         commands:\n\
-         \x20 passwd add <id> <name> [kind] [detail]\n\
-         \x20 passwd list\n\
-         \x20 event add <id> <subject> [detail] [timestamp]\n\
-         \x20 event list\n\
-         \x20 stats"
-    );
-    std::process::exit(2);
+    eprintln!("usage: sigmaos-etc-passwd <command> [--passwd F] [--shadow F] [--group F]");
+    eprintln!("commands:");
+    eprintln!("  users                     list passwd entries");
+    eprintln!("  user <name>               show one passwd entry");
+    eprintln!("  shadow                    list shadow entries (hashes masked)");
+    eprintln!("  groups                    list group entries");
+    eprintln!("  check                     consistency check (pwck-lite)");
+    exit(2);
 }
 
-fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
-    let mut path = std::env::var("SIGMAOS_ETC_PASSWD_STORE")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| {
-            std::env::var("XDG_STATE_HOME")
-                .ok()
-                .map(|d| PathBuf::from(d).join("sigmaos/etc-passwd.db"))
-        })
-        .or_else(|| {
-            std::env::var("HOME")
-                .ok()
-                .map(|h| PathBuf::from(h).join(".local/state/sigmaos/etc-passwd.db"))
-        })
-        .unwrap_or_else(|| PathBuf::from("etc-passwd.db"));
-    let mut rest = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--store" {
-            match it.next() {
-                Some(p) => path = PathBuf::from(p),
-                None => return Err(fail("--store requires a path")),
-            }
-        } else {
-            rest.push(a.clone());
-        }
-    }
-    Ok((path, rest))
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
-}
-
-fn main() -> ExitCode {
+fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--help" || a == "-h") {
+    if args.is_empty() {
         usage();
     }
-    let (path, rest) = match store_path(&args) {
-        Ok(v) => v,
-        Err(code) => return code,
-    };
-    let mut store = match EtcPasswd::load_from(&path) {
-        Ok(s) => s,
-        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
-    };
-    let (cmd, rest) = match rest.split_first() {
-        Some((c, sub)) => (c.as_str(), sub),
-        None => usage(),
-    };
-
-    let mut dirty = false;
-    match cmd {
-        "passwd" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, name) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(n)) => (i.clone(), n.clone()),
-                    _ => usage(),
+    let result: Result<(), String> = (|| {
+        match args[0].as_str() {
+            "users" => {
+                let file = opt_value(&args, "--passwd", DEFAULT_PASSWD);
+                let entries = acct::parse_passwd(&read(&file)?).map_err(|e| e.to_string())?;
+                print_lines(entries.iter().map(|e| {
+                    format!(
+                        "{}:{}:{}:{}:{}:{}",
+                        e.name, e.uid, e.gid, e.gecos, e.home, e.shell
+                    )
+                }));
+            }
+            "user" => {
+                if args.len() < 2 {
+                    return Err("usage: user <name>".into());
+                }
+                let file = opt_value(&args, "--passwd", DEFAULT_PASSWD);
+                let entries = acct::parse_passwd(&read(&file)?).map_err(|e| e.to_string())?;
+                match entries.iter().find(|e| e.name == args[1]) {
+                    Some(e) => println!("{}", e.to_line()),
+                    None => return Err(format!("{}: no such user", args[1])),
+                }
+            }
+            "shadow" => {
+                let file = opt_value(&args, "--shadow", DEFAULT_SHADOW);
+                let entries = acct::parse_shadow(&read(&file)?).map_err(|e| e.to_string())?;
+                print_lines(
+                    entries
+                        .iter()
+                        .map(|e| format!("{}:{}", e.name, e.masked_password())),
+                );
+            }
+            "groups" => {
+                let file = opt_value(&args, "--group", DEFAULT_GROUP);
+                let entries = acct::parse_group(&read(&file)?).map_err(|e| e.to_string())?;
+                for e in &entries {
+                    println!(
+                        "{}:{}:{}:{}",
+                        e.name,
+                        e.gid,
+                        e.password,
+                        e.members.join(",")
+                    );
+                }
+            }
+            "check" => {
+                let pfile = opt_value(&args, "--passwd", DEFAULT_PASSWD);
+                let sfile = opt_value(&args, "--shadow", DEFAULT_SHADOW);
+                let passwd = match acct::parse_passwd(&read(&pfile)?) {
+                    Ok(v) => v,
+                    Err(e) => return Err(format!("{pfile}: {e}")),
                 };
-                let kind = rest.get(3).cloned().unwrap_or_else(|| "default".into());
-                let detail = rest.get(4).cloned().unwrap_or_default();
-                match store.add_passwd(Passwd {
-                    id,
-                    name,
-                    kind,
-                    detail,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
-                }
-            }
-            Some("list") => {
-                for it in store.passwds() {
-                    println!("{}\t{}\t{}\t{}", it.id, it.name, it.kind, it.detail);
-                }
-            }
-            _ => usage(),
-        },
-        "event" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, subject) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(s)) => (i.clone(), s.clone()),
-                    _ => usage(),
+                let shadow = match acct::parse_shadow(&read(&sfile)?) {
+                    Ok(v) => v,
+                    Err(e) => return Err(format!("{sfile}: {e}")),
                 };
-                let detail = rest.get(3).cloned().unwrap_or_default();
-                let timestamp = match rest.get(4) {
-                    Some(t) => match t.parse::<u64>() {
-                        Ok(v) => v,
-                        Err(_) => return fail(format!("invalid timestamp: {t}")),
-                    },
-                    None => now(),
-                };
-                match store.add_event(Event {
-                    id,
-                    subject,
-                    detail,
-                    timestamp,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+                let problems = acct::check_consistency(&passwd, &shadow);
+                if problems.is_empty() {
+                    println!(
+                        "ok: {} passwd, {} shadow entries consistent",
+                        passwd.len(),
+                        shadow.len()
+                    );
+                } else {
+                    for p in &problems {
+                        println!("{p}");
+                    }
+                    return Err(format!("{} problem(s) found", problems.len()));
                 }
             }
-            Some("list") => {
-                for e in store.events() {
-                    println!("{}\t{}\t{}\t{}", e.id, e.subject, e.timestamp, e.detail);
-                }
-            }
-            _ => usage(),
-        },
-        "stats" => {
-            println!("passwds: {}", store.passwd_count());
-            println!("events: {}", store.event_count());
+            other => return Err(format!("unknown command: {other}")),
         }
-        _ => usage(),
-    }
-
-    if dirty {
-        if let Err(e) = store.save_to(&path) {
-            return fail(format!("cannot save {}: {e}", path.display()));
+        Ok(())
+    })();
+    match result {
+        Ok(()) => {}
+        Err(e) => {
+            eprintln!("sigmaos-etc-passwd: {e}");
+            if e.starts_with("unknown command") {
+                usage();
+            }
+            exit(1);
         }
     }
-    ExitCode::SUCCESS
 }
