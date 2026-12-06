@@ -39,6 +39,16 @@ pub struct GroupEntry {
     pub members: Vec<String>,
 }
 
+/// One `/etc/gshadow` line: group name, hashed password, group
+/// administrators, and members.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GshadowEntry {
+    pub name: String,
+    pub password: String,
+    pub administrators: Vec<String>,
+    pub members: Vec<String>,
+}
+
 /// Parse failure with 1-based line number.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccountError {
@@ -157,6 +167,33 @@ pub fn parse_group(text: &str) -> Result<Vec<GroupEntry>, AccountError> {
     Ok(out)
 }
 
+/// Parse `/etc/gshadow` content.
+pub fn parse_gshadow(text: &str) -> Result<Vec<GshadowEntry>, AccountError> {
+    let mut out = Vec::new();
+    for (i, raw) in text.lines().enumerate() {
+        let lineno = i + 1;
+        let line = raw.trim_end();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let f = split_colon(line, 4, lineno)?;
+        let list = |s: &str| {
+            if s.is_empty() {
+                Vec::new()
+            } else {
+                s.split(',').map(str::to_string).collect()
+            }
+        };
+        out.push(GshadowEntry {
+            name: f[0].to_string(),
+            password: f[1].to_string(),
+            administrators: list(f[2]),
+            members: list(f[3]),
+        });
+    }
+    Ok(out)
+}
+
 impl PasswdEntry {
     /// Serialize back to a passwd line.
     pub fn to_line(&self) -> String {
@@ -212,6 +249,19 @@ impl GroupEntry {
             self.name,
             self.password,
             self.gid,
+            self.members.join(",")
+        )
+    }
+}
+
+impl GshadowEntry {
+    /// Serialize back to a gshadow line.
+    pub fn to_line(&self) -> String {
+        format!(
+            "{}:{}:{}:{}",
+            self.name,
+            self.password,
+            self.administrators.join(","),
             self.members.join(",")
         )
     }
@@ -319,6 +369,15 @@ mod tests {
         assert_eq!(s[0].masked_password(), "********");
         let s2 = parse_shadow("u:!:1::::::\n").unwrap();
         assert_eq!(s2[0].masked_password(), "!");
+    }
+
+    #[test]
+    fn parse_gshadow_roundtrip_aaa() {
+        let v = parse_gshadow("sudo:!::alice,bob\n").unwrap();
+        assert_eq!(v[0].name, "sudo");
+        assert!(v[0].administrators.is_empty());
+        assert_eq!(v[0].members, vec!["alice", "bob"]);
+        assert_eq!(v[0].to_line(), "sudo:!::alice,bob");
     }
 
     #[test]
