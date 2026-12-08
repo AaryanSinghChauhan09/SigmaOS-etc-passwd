@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! SigmaOS-etc-passwd: /etc/passwd, /etc/shadow, /etc/group account
 //! database parsing and validation (Debian account conventions).

@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! sigmaos-etc-passwd — inspect and validate /etc/passwd, /etc/shadow,
 //! and /etc/group (Debian account databases).
 
