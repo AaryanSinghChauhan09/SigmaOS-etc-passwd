@@ -1,6 +1,6 @@
 ---
 name: sigmaos-etc-passwd-maintenance
-description: Maintain SigmaOS-etc-passwd (system): etc passwd
+description: "Maintain SigmaOS-etc-passwd (system): etc passwd"
 ---
 
 # SigmaOS-etc-passwd Maintenance & Parity Skill
