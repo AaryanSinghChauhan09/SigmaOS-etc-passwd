@@ -7,11 +7,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 ## Current working status
 
 - **Component:** SigmaOS-etc-passwd
-- **Description:** SigmaOS-etc-passwd — User Management component for SigmaOS.
+- **Description:** /etc/passwd, /etc/shadow, /etc/group account
 - **Implementation:** Rust — 4 source file(s), ~543 LOC + 1 shell script(s), ~77 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 3
-- **Last commit:** docs: add declared dependency links to README (2026-12-21)
+- **Last commit:** docs: qualify iso/debian-live path as SigmaOS-ISO repo (2026-12-21)
 - **Working tree:** 1 uncommitted change(s)
 
 ## Connection status

@@ -3,7 +3,7 @@ name = "SigmaOS-etc-passwd"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "SigmaOS-etc-passwd — User Management component for SigmaOS."
+description = "/etc/passwd, /etc/shadow, /etc/group account"
 upstream = []
 
 [contract]
