@@ -7,7 +7,7 @@ description = "/etc/passwd, /etc/shadow, /etc/group account"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-etc-passwd"]
 depends_on = []
 
 [maturity]
