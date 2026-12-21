@@ -1,6 +1,6 @@
 # SigmaOS-etc-passwd
 
-- **Description:** etc passwd
+- **Description:** SigmaOS-etc-passwd — User Management component for SigmaOS.
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 3 source file(s), ~533 non-empty LOC
 - **Tests:** `tests/` present
