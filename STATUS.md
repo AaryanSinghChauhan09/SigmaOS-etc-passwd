@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** etc passwd
+- **Description:** /etc/passwd, /etc/shadow, /etc/group account
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-etc-passwd` · Version `0.1.0` · Kind `user_management` · Category `User Management`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No
