@@ -3,7 +3,7 @@ name = "SigmaOS-etc-passwd"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS etc-passwd component - user_management"
+description = "/etc/passwd, /etc/shadow, /etc/group account"
 
 [lib]
 name = "etc_passwd"
