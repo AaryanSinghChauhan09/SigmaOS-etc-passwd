@@ -4,7 +4,7 @@ etc passwd
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-etc-passwd`
 - **Maturity:** Implemented
 - **Language:** rust
 
